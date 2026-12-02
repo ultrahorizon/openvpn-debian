@@ -270,6 +270,14 @@ dco_check_option_ce(const struct connection_entry *ce, int msglevel)
         return false;
     }
 
+    /* With DCO the kernel sends and receives data packets itself, so they
+     * would bypass the uh-xor obfuscation in link_socket_read/write. */
+    if (ce->xor_mask_length > 0)
+    {
+        msg(msglevel, "Note: --uh-xor disables data channel offload.");
+        return false;
+    }
+
 #if defined(TARGET_FREEBSD)
     if (!proto_is_udp(ce->proto))
     {
