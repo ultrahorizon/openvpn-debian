@@ -2,7 +2,8 @@
 
 - This is a fork of [OpenVPN (Debian)](https://salsa.debian.org/debian/openvpn) - a secure tunneling daemon.
 - This fork contains modifications to OpenVPN that assist with evading detection in DPI censored networks.
-- This repository is a direct representation of the openvpn package available from the [Ultra Horizon PPA](https://launchpad.net/~ultrahorizon/+archive/ubuntu/ppa).
+- This repository is a direct representation of the `openvpn-uh` package available from the [Ultra Horizon PPA](https://launchpad.net/~ultrahorizon/+archive/ubuntu/ppa).
+- `openvpn-uh` provides, conflicts with and replaces the distribution's `openvpn` package, so installing it swaps out `openvpn` and later Ubuntu updates to `openvpn` are not installed over it. (Up to 2.6.12 this package was called `openvpn`.)
 - This version of OpenVPN is used within UH VPN Server, available from [UH VPN](https://uh-vpn.com).
 
 ### Install via apt
@@ -10,13 +11,14 @@
 ```bash
 sudo add-apt-repository ppa:ultrahorizon/ppa
 sudo apt-get update
-sudo apt-get install openvpn
+sudo apt-get install openvpn-uh
 ```
 
 ### Enabling DPI Evasion
 
 - Include the directive `uh-xor k` within your OpenVPN config file, where `k` is an even length hex string that will be used as an obfuscation key. 
 - This directive must be present on the client and server. 
+- Data channel offload (DCO) is turned off automatically when `uh-xor` is set, because the kernel would otherwise send data packets without the XOR. 
 - The directive will obfuscate the OpenVPN connection allowing for VPN connectivity in censored networks. 
 - There is no upper or lower bound set for the length of the XOR key. However, it is advised that one chooses an appropriate length that will provide sufficient entropy for XOR'ing a buffer e.g. 256 bits (64 hex characters) is adequate for obfuscation purposes.
 - When the key is shorter than the buffer in length, the XOR operation will applied along the entire buffer modulo the key length to ensure complete coverage.
@@ -43,6 +45,14 @@ make check
 ```
 
 **It is crucial that `make check` is executed in order to verify that the underlying cryptographic operations of OpenVPN are sound.**
+
+### Build the Debian package
+
+The changes to the upstream source are kept directly in the tree. `debian/source/options` tells `dpkg-source` to collect them into a single patch, `debian/patches/debian-changes`, when the source package is built. That file is generated; don't commit it.
+
+1. Put the upstream release tarball next to the tree as `openvpn-uh_<version>.orig.tar.gz` (for example from https://swupdate.openvpn.org/community/releases/, checking its signature).
+2. Set the series in `debian/changelog` (one series per upload, for example `2.6.23-0uh1~noble1` for noble and `2.6.23-0uh1~jammy1` for jammy).
+3. Build and sign the source package with `debuild -S -sa`, then upload it with `dput ppa:ultrahorizon/ppa ../openvpn-uh_<version>_source.changes`.
 
 ### Contributions
 
