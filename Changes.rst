@@ -1,3 +1,545 @@
+Overview of changes in 2.6.23
+=============================
+Security fixes
+--------------
+- SSL: do not trust the peer's request to resend the wrapped client key
+  (OpenVPN/openvpn-private-issues#181)
+
+- reliability layer: Avoid unbounded reliable TLS timeout (CVE-2026-84732)
+
+- reliability layer: Ignore acks for packets that cannot be outstanding
+  (CVE-2026-84732)
+
+  (both reliability layer bugs found by Mark Bregman <mark.bregman@fox-it.com>,
+   tracked in Github: OpenVPN/openvpn-private-issues#161)
+
+- improve on check_session_buf_not_used(), catch possible double-free in
+  the lame duck case (CVE-2026-84471).
+
+  (Bug reported by Andreas Gabriel Berbescu <aberbescu@gmail.com>,
+   tracked in Github: openvpn/openvpn-private-issues#157, and by
+   Haruki Oyama (Waseda University), tracked in private-issues#132)
+
+- Windows: fix ``CreateProcess()`` command line quoting for characters that
+  are special to ``cmd.exe`` and where a combination of validation script
+  plus rogue CA could lead to misbehavior (CVE-2026-84256)
+
+  (Bug found by Clouditera Security <security@clouditera.com>, tracked
+   in Github: OpenVPN/openvpn-private-issues#159)
+
+- Windows: fix ``tapctl`` to always call ``netsh.exe`` with full path
+  (as we do elsewhere) (CVE-2026-84226)
+
+  (Bug found by BreachX Zero Day Labs, using Typhon AI Mil v2, tracked
+   in Github: OpenVPN/openvpn-private-issues#164)
+
+- Windows: don't use NULL DACL with system objects, namely the
+  ``--service`` exit event and the ``netsh.exe`` guard semaphore.  The
+  old approach was prone to a local DoS where one user could interfere
+  with other users' openvpn processes by blocking the netsh semaphore
+  or sending events.  This only affects setups not using the iservice,
+  or using the automatic service to start/stop openvpn (CVE-2026-82312).
+
+  (Bug found by DEBRAJ BASAK <https://in.linkedin.com/in/debrajbasak>,
+   tracked in Github: OpenVPN/openvpn-private-issues#167)
+
+- Windows: dhcp: Fix off-by-one in write_dhcp_search_str() temp buffer guard
+  (suitable DHCP options could lead to a single-byte overflow of a temp
+   buffer, CVE-2026-81738)
+
+  (Bug found by Andre Kropp (Nexory) and ChinhNguyen, tracked
+   in Github: OpenVPN/openvpn-private-issues#165)
+
+- Windows: openvpnserv: detect and refuse sibling dirs in CheckConfigPath
+  (CVE-2026-81830)
+
+  (Bug found by Harshit Varu <harshitvaru666@gmail.com>, tracked
+   in Github: OpenVPN/openvpn-private-issues#166)
+
+
+Overview of changes in 2.6.22
+=============================
+Security fixes
+--------------
+- openvpnserv (windows): better scrutinize command line passed in
+  from the control socket to openvpn.  This would lead to circumventing
+  admin restrictions on allowed openvpn config directories (but never
+  to "read files the user has no permissions for")  (CVE-2026-63649)
+
+  (Bug found by 章鱼哥 (www.aipyaipy.com), tracked
+   in Github: OpenVPN/openvpn-private-issues#142)
+
+- dco: make key state desync recoverable
+
+  This was reported as a "with suitable timing, a key-update de-sync between
+  OpenVPN and the kernel could trigger an ASSERT()", and was initially
+  handled as security report.  It turned out to be not exploitable, but the
+  state machine was not very robust and so the opportunity was used to
+  improve the code.
+
+  (Bug found by 章鱼哥 (www.aipyaipy.com), tracked
+   in Github: OpenVPN/openvpn-private-issues#143)
+
+Bugfixes
+--------
+- refuse incoming HARD RESET packets with a sequence ID != 0
+  (this is basically making an OpenVPN server ignore and log a
+   "should never happen" client-side misbehaviour, which could lead to
+   TLS handshake establishment failures in p2p TLS setups)
+
+- correct minimum packet length check for 802.1q tagged packets
+  (Github: OpenVPN/openvpn#1044).
+
+  This was also reported (twice) as a security bug, as technically
+  OpenVPN with ``--client-nat`` would read and write up to 4 bytes
+  "after the end of the packet" - but due to the OpenVPN packet buffer
+  layouts, which are always full-frame-sized this is fully safe and has
+  no adverse consequences.
+
+Building/Testing improvements
+-----------------------------
+- fix test_tls_crypt test failures on Windows.
+
+
+Overview of changes in 2.6.21
+=============================
+Security fixes
+--------------
+- Fix use-after-free bug in tls_wrap_reneg(), triggerable by suitable
+  sequence of dynamic tls-crypt control-channel packets (CVE-2026-13117)
+
+  (Bug found by multiple researchers:
+     Trace37 Labs (https://github.com/trace37labs)
+     Haiyang Huang <huanghaiyang83@gmail.com>
+   tracked in Github: OpenVPN/openvpn-private-issues#119, #131)
+
+- Fix another memory leak on reception of suitable tls-crypt-v2 packets
+  that could lead to an out of memory situation and server crash
+  (CVE-2026-13698)
+
+  (Bug found by Max Fillinger <maximilian.fillinger@sentyron.com>, tracked
+   in Github: OpenVPN/openvpn-private-issues#137.  Overlaps with a report
+   from Valton Tahiri <valton.taa@gmail.com> in #138 that we believe to
+   be fixed by this bugfix as well)
+
+- Fix use-after-free bug in ack_write_buf(), triggerable by a well-timed
+  sequence of control channel + authentication packets (CVE-2026-12996)
+
+  (Bug found by multiple researchers:
+     章鱼哥 (www.aipyaipy.com)
+     Haiyang Huang <huanghaiyang83@gmail.com>
+     Haruki Oyama (Waseda University)
+   tracked in Github: OpenVPN/openvpn-private-issues#121, #131, #132)
+
+- Fix server crash on reception of suitably malformed auth-token, if
+  ```--auth-gen-token external-auth`` is active (CVE-2026-13122)
+
+  (Bug found by Haiyang Huang <huanghaiyang83@gmail.com>, tracked in
+   Github: OpenVPN/openvpn-private-issues#118)
+
+- Fix memory-leak in tls-crypt-v2 client key handling that could lead
+  to out-of-memory situations and subsequent server crashes (CVE-2026-12932)
+
+  (Bug found by Valton Tahiri <valton.taa@gmail.com>, tracked in
+   Github: OpenVPN/openvpn-private-issues#133)
+
+- Fix possible 1-byte buffer overrun on NTLMv2 proxy responses.
+  (CVE-2026-11771)
+
+  (Bug found by Tristan Madani (@TristanInSec), tracked in
+   Github: OpenVPN/openvpn-private-issues#116)
+
+
+
+Bugfixes
+--------
+- Windows: fix plugin trusted-dir check prefix bypass
+  (this fixes a bug in the path checking logic we do on Windows for
+   "is loading a plugin from this path allowed?", but since we could
+   not find a way to exploit this unless starting with admin privs or
+   a social engineering attack, not classified as a security fix)
+
+- options: fix use-after-free of DNS options on client connect
+  (using suitable ``--dns`` or ``--dhcp-option DNS`` options in a server
+   config - not pushed, but applying to the server itself - triggers a
+   double free() and use-after-free condition, possibly crashing the
+   server)  (Github: openvpn/OpenVPN#1060)
+
+- Ensure pushed tun-mtu is no lower than TUN_MTU_MIN - this fixes a bug
+  where a server can push a suitable combination of options and make the
+  client ASSERT().
+
+  (Reported as security issue by Haiyang Huang <huanghaiyang83@gmail.com>,
+   but it was decided that the server always has means to make the client
+   "not function properly", and it can not be exploited beyond that)
+
+- Null-terminate tls-crypt client keys when testing - non-exploitable
+  strlen() on a buffer that is not null-terminated
+
+
+Building improvements
+---------------------
+- Github actions: chery-pick relevant changes from master to make
+  GHA building of release/2.6 work again
+
+
+User-visible Changes
+--------------------
+- Make get_random return int64 instead of long - this is a no-op on 64bit
+  platforms, but will create consistency in temp file names created on
+  32bit and 64bit platforms (= user visible change on 32bit platforms).
+
+
+Overview of changes in 2.6.20
+=============================
+Security fixes
+--------------
+- fix race condition in TLS handshake that could lead to leaking of
+  packet data from a previous handshake under specific circumstances
+  (CVE-2026-40215)
+
+  (Bug found by XlabAI Team of Tencent Xuanwu Lab (xlabai@tencent.com))
+
+- fix server ASSERT() on receiving a suitably malformed packet with
+  a valid tls-crypt-v2 key (CVE-2026-35058)
+
+  (Bug found by XlabAI Team of Tencent Xuanwu Lab (xlabai@tencent.com),
+   and independently by Emma Reuter of Cisco ASIG (TALOS-2026-2381))
+
+Bugfixes
+--------
+- management: stop periodic bytecount output on mgmt client disconnection
+
+- FreeBSD: make DCO work on systems with no IPv4 support
+
+- FreeBSD: fix compilation with --enable-async-push on FreeBSD 15
+
+- Linux: make DCO work on big endian architectures (MIPS, PowerPC)
+
+- Windows: fix deinstallation progress bar on adapter deletion.
+
+- Linux: fix problem with DCO kernel notifications getting lost, leading
+  to overcounting of number of connected clients and general confusion
+  between kernel and userland regarding peer status (Github #900, #918,
+  #931, #919, #945) - this is a backport of the fixes in 2.7 plus the
+  infrastructural changes around DCO needed to support it.
+
+Documentation updates
+---------------------
+- fix ``client-nat`` syntax and examples
+
+Code maintenance / Compat changes
+---------------------------------
+- adjust some 'const' qualifiers to ISO C23 updates in glibc-2.43
+  (namely some strstr(), strchr() and strrchr() uses)
+
+
+Overview of changes in 2.6.19
+=============================
+Bugfixes
+--------
+- ``make dist`` would fail to pack unit_tests/openvpn/test_common.h,
+  breaking ``make check`` on the tarball if cmocka is installed.  Fix.
+
+Overview of changes in 2.6.18
+=============================
+
+New features / User visible changes
+-----------------------------------
+- disable DCO if ``--bind-dev`` option is given (no support for this in
+  the old out-of-kernel Linux DCO implementation)
+
+- on Windows, if using ``--ip-win32 netsh`` and not using the interactive
+  service, IPv4 addresses would be installed as "permanent", possibly
+  causing problems later on with using that IPv4 address on a different
+  interface.  Change to "store=active".  (GH: #915)
+
+
+Code maintenance / Compat changes
+---------------------------------
+- backport fixes needed to build unit tests with cmocka 2.0.0 and -Werror
+  (some parts of the old API have been deprecated and would raise warnings)
+
+- backport "ensure that all unit tests use unbuffered stdout+stderr" change,
+  otherwise we get no output at all if a unit test crashes
+
+- add explicit error message for failing read in multi_process_file_closed()
+  (reported by SRL)
+
+- test framework: permit overriding the openvpn binary called
+
+- configure.ac: remove use of PKCS11_HELPER_LIBS in mbedTLS checks
+  (old code, purpose unclear, effects non-useful)
+
+- configure.ac: try to use pkg-config to detect mbedTLS
+
+
+Documentation updates
+---------------------
+- improve pull-filter documentation, emphasizing possible problems if
+  used as a naive security measure (reported by SRLabs).
+
+
+Bugfixes
+--------
+- p2mp server: fix incorrect file descriptor handling on "inotify" FD
+  during a SIGUSR1 restart (GH: #966)
+
+- management interface: fix bug where ``--management-forget-disconnect``
+  and ``--management-signal`` could be executed even if password authentication
+  to managment interface was still pending (Zeropath finding)
+
+- repair client-side interaction on reconnect between DCO event handling
+  and ``--persist-tun`` - after a ping timeout and reconnect, the DCO
+  event handler would not be armed, and the next ping timeout would not
+  be received by userland, causing non-working connections with nothing
+  in the openvpn log (Linux and FreeBSD only, GH: #947)
+
+- prevent crash on invalid server-ipv6 argument, calling freeaddrinfo()
+  with a NULL pointer.  This only affects OpenBSD.  (Klemens Nanni).
+
+
+Overview of changes in 2.6.17
+=============================
+Bugfixes
+--------
+- Windows/interactive service: fix erroneous exit on error that could be
+  used by a local Windows users to achieve a local denial-of-service
+  (CVE-2025-13751)
+
+Security hardening
+------------------
+- Windows/interactive service: improve service pipe robustness against
+  file access races (uuid) and access by unauthorized processes (ACL).
+
+- upgrade bundled build instruction (vcpkg and patch) for pkcs11-helper
+  to 1.31, fixing a parser bug
+
+
+Overview of changes in 2.6.16
+=============================
+Code maintenance / Compat changes
+---------------------------------
+- adapt to new "encrypt-then-mac" cipher suites in OpenSSL 3.6.0 - these
+  need special handling which we don't do, so the t_lpback self-test
+  failed on them.  Exclude from list of allowed ciphers, as there is no
+  strong reason today to make OpenVPN use these.
+
+- fix various compile-time warnings
+
+Documentation updates
+---------------------
+- fix outdated and non-HTTPS URLs throughout the tree (doxygen, warnings,
+  manpage, ...)
+
+Bugfixes
+--------
+- Fix memcmp check for the hmac verification in the 3way handshake.
+  This bug renders the HMAC based protection against state exhaustion on
+  receiving spoofed TLS handshake packets in the OpenVPN server inefficient.
+  CVE: 2025-13086
+
+- fix invalid pointer creation in tls_pre_decrypt() - technically this is
+  a memory over-read issue, in practice, the compilers optimize it away
+  so no negative effects could be observed.
+
+- Windows: in the interactive service, fix the "undo DNS config" handling.
+
+- Windows: in the interactive service, disallow using of "stdin" for the
+  config file, unless the caller is authorized OpenVPN Administrator
+
+- Windows: in the interactive service, change all netsh calls to use
+  interface index and not interface name - sidesteps all possible attack
+  avenues with special characters in interface names.
+
+- Windows: in the interactive service, improve error handling in
+  some "unlikely to happen" paths.
+
+- auth plugin/script handling: properly check for errors in creation on
+  $auth_failed_reason_file (arf).
+
+- for incoming TCP connections, close-on-exec option was applied to
+  the wrong socket fd, leaking socket FDs to child processes.
+
+- sitnl: set close-on-exec flag on netlink socket
+
+- ssl_mbedtls: fix missing perf_pop() call (optional performance profiling)
+
+
+Overview of changes in 2.6.15
+=============================
+New features / User visible changes
+-----------------------------------
+- on Windows, do not use "wmic.exe" any longer to set DNS search domain
+  (discontinued by Microsoft), use "powershell" fragment instead.
+
+- on Windows, logging to the windows event log has been improved
+  (and logging of GetLastError() strings repaired).  To make this work,
+  a new "openvpnmsgserv.dll" library is now installed and registered.
+
+- DNS domain names are now strictly validated with a positive-list of
+  allowed characters (including UTF-8 high-bit-set bytes) before being
+  handed to powershell.
+
+- Apply more checks to incoming TLS handshake packets before creating
+  new state - namely, verify message ID / acked ID for "valid range for
+  an initial packet".  This fixes a problem with clients that float
+  very early but send control channel packet from the pre-float IP
+  (Github: OpenVPN/openvpn#704), backported from 2.7_beta1.
+
+- backport handling of client float notifications on FreeBSD 14/STABLE DCO
+  (see https://bugs.freebsd.org/bugzilla/show_bug.cgi?id=289303)
+
+- update GPL license text to latest version from FSF
+
+- on Linux, on interfaces where applicable, OpenVPN explicitly configures
+  the broadcast address again.  This was dropped for 2.6.0 "because
+  computers are smart and can do it themselves", but the kernel netlink
+  interface isn't, and will install "0.0.0.0".  This does not normally
+  matter, but for broadcast-based applications that get the address to
+  use from "ifconfig", this change repairs functionality.
+
+
+Code maintenance
+----------------
+- remove a few extra newline characters at the end of rarely-seen log lines
+
+- replace assert() calls in the code with OpenVPN ASSERT() calls
+  (not subject to -DNDEBUG, plus better logging on the actual cause)
+
+- remove "dh 20248.pem" from all sample configurations, remove "dh2048.pem"
+  file from source tree - OpenSSL 3.5 Seclevel=3 considers this "not
+  secure enough" and OpenVPN has not needed an explit DH file in a long while.
+
+- properly handle "old Linux DCO" enum definitions conflicting with
+  "new Linux DCO" kernel headers (uapi/linux/if_link.h)
+
+- fix stdint.h related build errors on Fedora 42
+
+- GHA: update dependencies, pin CMake version
+
+- fix MBEDTLS_DEPRECATED_REMOVED build errors (improve compatibility with
+  recent versions of mbedTLS)
+
+
+Documentation Updates
+---------------------
+- improve ``--tmp-dir`` documentation
+
+
+Bugfixes
+--------
+- dco-win: fix a possible "out of scope" access on access to the
+  "OVERLAPPED" Structure (backport of master commit f60a493)
+
+- bring back configuring of broadcast address on Linux tun/tap interface
+  (see above)
+
+
+Overview of changes in 2.6.14
+=============================
+Security fixes
+--------------
+- CVE-2025-2704 fix possible ASSERT() on OpenVPN servers using --tls-crypt-v2
+
+  Security scope: OpenVPN servers between 2.6.1 and 2.6.13 using
+  --tls-crypt-v2 can be made to abort with an ASSERT() message by
+  sending a particular combination of authenticated and malformed packets.
+
+  To trigger the bug, a valid tls-crypt-v2 client key is needed, or
+  network observation of a handshake with a valid tls-crypt-v2 client key
+
+  No crypto integrity is violated, no data is leaked, and no remote
+  code execution is possible.
+
+  This bug does not affect OpenVPN clients.
+
+  (Bug found by internal QA at OpenVPN Inc)
+
+
+Code maintenance
+----------------
+- fix compatibility with mbedTLS 2.28.10+ and 3.6.3+: security "hardening"
+  on the mbedTLS side (adding verification of the server certificate
+  *hostname* inside mbedTLS) broke OpenVPN, as OpenVPN does not use
+  hostname-based verification.  Disable mbedTLS "feature".
+
+- fix compilation warnings for mbedTLS builds related to "enc"
+  enum/integer mismatch.
+
+- Github Action builds: drop Ubuntu 20.04 builds, upgrade various packages
+
+Bug fixes
+---------
+- Linux DCO: repair source IP selection for --multihome (Qingfang Deng)
+
+Overview of changes in 2.6.13
+=============================
+New features
+------------
+- on non-windows clients (MacOS, Linux, Unix) send "release" string from
+  uname() call as IV_PLAT_VER= to server - while highly OS specific this
+  is still helpful to keep track of OS versions used on the client side
+  (GH #637)
+
+- Windows: protect cached username, password and token in client memory
+  (using the CryptProtectMemory() windows API
+
+- Windows: use new API to get dco-win driver version from driver
+  (newly introduced non-exclusive control device)  (GH: ovpn-dco-win #76)
+
+- Linux: pass --timeout=0 argument to systemd-ask-password, to avoid
+  default timeout of 90 seconds ("console prompting also has no timeout")
+  (GH #649)
+
+
+Bug fixes
+---------
+- fix potentially unaligned access in drop_if_recursive_routing on
+  Linux (ASAN)
+
+- correct documentation for port-share journal
+
+- fix logging of IPv6 addresses in port-share journal
+
+- fix various typos in messages, documentation, comments and examples
+  (GH #442, GH #644)
+
+- FreeBSD DCO: fix memory leaks in nvlist handling (GH #636)
+
+- route handling: correctly handle case of "route installation fails"
+  in the face of an already-existing route - previously, OpenVPN would
+  remove the "other" route on exit, incorrectly changing system state.
+
+- fix generation of warning messages for overlapping --local/--remote
+  and --ifconfig addresses
+
+- purge proxy authentication credentials from memory after use
+  (if --auth-nocache is in use)
+
+- fix missing space in various (long and wrapped) msg() calls
+
+
+Code maintenance
+----------------
+- improve documentation/examples for <peer-fingerprint> feature
+
+- simplify Github Action macOS build setup
+
+- update Github Action macOS runners (remove macOS 12, add macOS 15)
+
+- fix a number of uninitialized "struct user_pass" local variables
+  (no impact beyond "compiler warning", but future-proofing the code)
+
+
+Security fixes
+--------------
+- improve server-side handling of clients sending usernames or passwords
+  longer than USER_PASS_LEN - this would not result in a crash, buffer
+  overflow or other security issues, but the server would then misparse
+  incoming IV_* variables and produce misleading error messages.
+
+
 Overview of changes in 2.6.12
 =============================
 Bug fixes
