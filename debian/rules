@@ -10,6 +10,10 @@ EXTRA_ARGS	:= --enable-systemd --enable-dco
 endif
 
 #export DH_VERBOSE=1
+
+# The binary package is openvpn-uh, but it installs the same files, init
+# script and systemd units as Debian's openvpn package.
+PKGDIR	:= $(CURDIR)/debian/openvpn-uh
 export DEB_BUILD_MAINT_OPTIONS = hardening=+all
 
 %:
@@ -18,6 +22,7 @@ export DEB_BUILD_MAINT_OPTIONS = hardening=+all
 override_dh_auto_configure:
 	-test -f tests/t_client.sh.not || mv tests/t_client.sh tests/t_client.sh.not
 	$(ENV_VARS) dh_auto_configure -- $(shell dpkg-buildflags --export=configure) --host=$(DEB_HOST_GNU_TYPE) --build=$(DEB_BUILD_GNU_TYPE) --prefix=/usr --mandir=\$${prefix}/share/man --includedir=\$${prefix}/include/openvpn \
+		--docdir=\$${prefix}/share/doc/openvpn-uh \
 		--disable-unit-tests \
 		--enable-pkcs11 \
 		--enable-x509-alt-username \
@@ -52,20 +57,22 @@ override_dh_clean:
 
 override_dh_auto_install:
 	dh_auto_install
-	install -m 755 sample/sample-scripts/verify-cn $(CURDIR)/debian/openvpn/usr/share/openvpn
-	install -m 755 debian/openvpn.if-up.d $(CURDIR)/debian/openvpn/etc/network/if-up.d/openvpn
-	install -m 755 debian/openvpn.if-down.d $(CURDIR)/debian/openvpn/etc/network/if-down.d/openvpn
+	install -m 755 sample/sample-scripts/verify-cn $(PKGDIR)/usr/share/openvpn
+	install -m 755 debian/openvpn.if-up.d $(PKGDIR)/etc/network/if-up.d/openvpn
+	install -m 755 debian/openvpn.if-down.d $(PKGDIR)/etc/network/if-down.d/openvpn
 	# remove unwanted plugin files
-	$(RM) $(CURDIR)/debian/openvpn/usr/lib/$(DEB_HOST_GNU_TYPE)/openvpn/plugins/*.la
+	$(RM) $(PKGDIR)/usr/lib/$(DEB_HOST_GNU_TYPE)/openvpn/plugins/*.la
 	# resolvconf script
-	install -m 755 debian/update-resolv-conf $(CURDIR)/debian/openvpn/etc/openvpn/update-resolv-conf
+	install -m 755 debian/update-resolv-conf $(PKGDIR)/etc/openvpn/update-resolv-conf
 	# bash completion
-	install -m 644 debian/openvpn.bash_completion $(CURDIR)/debian/openvpn/usr/share/bash-completion/completions/openvpn
+	install -m 644 debian/openvpn.bash_completion $(PKGDIR)/usr/share/bash-completion/completions/openvpn
 	# append Debian's tmpfiles conf to upstream's on Linux (systemd)
 ifeq ($(DEB_HOST_ARCH_OS), linux)
-	cat debian/openvpn.conf >> $(CURDIR)/debian/openvpn/usr/lib/tmpfiles.d/openvpn.conf
+	cat debian/openvpn.conf >> $(PKGDIR)/usr/lib/tmpfiles.d/openvpn.conf
+	# dh_installsystemd --name=openvpn only picks up debian/openvpn.service
+	install -D -m 644 debian/openvpn@.service $(PKGDIR)/usr/lib/systemd/system/openvpn@.service
 endif
-	$(RM) $(CURDIR)/debian/openvpn/usr/share/doc/openvpn/COPYING
+	$(RM) $(PKGDIR)/usr/share/doc/openvpn-uh/COPYING
 
 override_dh_link:
 	dh_link usr/lib/$(DEB_HOST_MULTIARCH)/openvpn/plugins/openvpn-plugin-auth-pam.so  usr/lib/openvpn/openvpn-plugin-auth-pam.so
@@ -75,16 +82,16 @@ override_dh_link:
 override_dh_installexamples:
 	dh_installexamples
 	## remove windoze stuff
-	$(RM) -r $(CURDIR)/debian/openvpn/usr/share/doc/openvpn/examples/easy-rsa/Windows
-	$(RM) -r $(CURDIR)/debian/openvpn/usr/share/doc/openvpn/sample
+	$(RM) -r $(PKGDIR)/usr/share/doc/openvpn-uh/examples/easy-rsa/Windows
+	$(RM) -r $(PKGDIR)/usr/share/doc/openvpn-uh/sample
 	# remove gitignore file from samples
-	$(RM) $(CURDIR)/debian/openvpn/usr/share/doc/openvpn/examples/sample-keys/.gitignore
+	$(RM) $(PKGDIR)/usr/share/doc/openvpn-uh/examples/sample-keys/.gitignore
 
 override_dh_installinit:
-	dh_installinit --no-start -- defaults 16 80
+	dh_installinit --name=openvpn --no-start -- defaults 16 80
 
 override_dh_compress:
 	dh_compress --exclude=.cnf --exclude=pkitool
 
 override_dh_installsystemd:
-	dh_installsystemd --no-restart-after-upgrade -r
+	dh_installsystemd --name=openvpn --no-restart-after-upgrade -r
