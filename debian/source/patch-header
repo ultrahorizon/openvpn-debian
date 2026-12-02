@@ -1,0 +1,11 @@
+Description: Ultra Horizon changes to upstream OpenVPN
+ This repository keeps its changes to the upstream source directly in the
+ tree (see https://github.com/ultrahorizon/openvpn-debian). dpkg-source
+ collects them into this single patch when the source package is built.
+ .
+ The main change is the uh-xor option, which XORs every packet sent and
+ received on the link socket with a key, to make the connection harder for
+ deep packet inspection to detect. Data channel offload is disabled when
+ uh-xor is set, because the kernel would otherwise bypass the XOR.
+Author: James Webb <james@ultra-horizon.com>
+Forwarded: not-needed
