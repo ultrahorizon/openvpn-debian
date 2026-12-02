@@ -14,6 +14,13 @@ sudo apt-get update
 sudo apt-get install openvpn-uh
 ```
 
+### Upgrading from `openvpn` 2.6.12 or earlier
+
+- Run `sudo apt-get install openvpn-uh`. apt removes `openvpn` and installs `openvpn-uh` in one step; the files in `/etc` are kept.
+- If `openvpn` is on hold (`apt-mark showhold`), run `sudo apt-mark unhold openvpn` first, or apt refuses the swap.
+- Running OpenVPN processes keep the old binary until they restart. On Ubuntu, `needrestart` usually restarts services that use it straight away.
+- `openvpn` is left in the `rc` (config files) state. Don't purge it: its purge script disables `openvpn.service` and the `/etc/init.d/openvpn` links, which now belong to `openvpn-uh`.
+
 ### Enabling DPI Evasion
 
 - Include the directive `uh-xor k` within your OpenVPN config file, where `k` is an even length hex string that will be used as an obfuscation key. 
@@ -51,7 +58,7 @@ make check
 The changes to the upstream source are kept directly in the tree. `debian/source/options` tells `dpkg-source` to collect them into a single patch, `debian/patches/debian-changes`, when the source package is built. That file is generated; don't commit it.
 
 1. Put the upstream release tarball next to the tree as `openvpn-uh_<version>.orig.tar.gz` (for example from https://swupdate.openvpn.org/community/releases/, checking its signature).
-2. Set the series in `debian/changelog` (one series per upload, for example `2.6.23-0uh1~noble1` for noble and `2.6.23-0uh1~jammy1` for jammy).
+2. Set the series in `debian/changelog`. Launchpad takes one series per upload, so give each series its own version, for example `2.6.23-0uh1~noble1`. Only noble is built and tested; older series would at least need `systemd-dev` replaced in `Build-Depends`.
 3. Build and sign the source package with `debuild -S -sa`, then upload it with `dput ppa:ultrahorizon/ppa ../openvpn-uh_<version>_source.changes`.
 
 ### Contributions
