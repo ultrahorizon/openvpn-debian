@@ -2,8 +2,8 @@
 # Make an unsigned Launchpad source upload from the current Git commit.
 set -euo pipefail
 
-if (( $# < 2 || $# > 3 )); then
-    echo "Usage: $0 UPSTREAM_TARBALL OUTPUT_DIRECTORY [DEBIAN_VERSION]" >&2
+if (( $# < 2 || $# > 4 )); then
+    echo "Usage: $0 UPSTREAM_TARBALL OUTPUT_DIRECTORY [DEBIAN_VERSION [UBUNTU_SERIES]]" >&2
     exit 2
 fi
 
@@ -31,9 +31,19 @@ commit_date=$(git show -s --format=%cD "$commit")
 cd "$stage/source"
 package=$(dpkg-parsechangelog -SSource)
 base=$(dpkg-parsechangelog -SVersion)
+base_series=$(dpkg-parsechangelog -SDistribution)
+series=${4-"$base_series"}
 upstream=${base#*:}
 upstream=${upstream%-*}
 version=${3:-$base}
+if (( $# == 4 )) && [[ ! $series =~ ^[a-z][a-z0-9]*$ ]]; then
+    echo "Specify an Ubuntu series codename as the upload target." >&2
+    exit 1
+fi
+if [[ "$series" != "$base_series" && "$version" == "$base" ]]; then
+    echo "Choose a new Debian version for an upload to another Ubuntu series." >&2
+    exit 1
+fi
 if [[ "$version" != "$base" ]]; then
     dpkg --validate-version "$version"
     revision=${version#*:}
@@ -41,7 +51,6 @@ if [[ "$version" != "$base" ]]; then
         echo "The build version must increase the Debian revision of $base." >&2
         exit 1
     fi
-    series=$(dpkg-parsechangelog -SDistribution)
     maintainer=$(dpkg-parsechangelog -SMaintainer)
     {
         printf '%s (%s) %s; urgency=medium\n\n' "$package" "$version" "$series"
