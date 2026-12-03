@@ -160,7 +160,7 @@ extract_x509_extension(X509 *cert, char *fieldname, char *out, int size)
                     {
                         continue;
                     }
-                    if (strlen(buf) != name->d.ia5->length)
+                    if (strlen(buf) != ASN1_STRING_length(name->d.ia5))
                     {
                         msg(D_TLS_ERRORS, "ASN1 ERROR: string contained terminating zero");
                         OPENSSL_free(buf);
@@ -255,6 +255,21 @@ extract_x509_field_ssl(X509_NAME *x509, const char *field_name, char *out,
     }
 }
 
+static char *
+format_x509_serial_hex(X509 *cert, unsigned int flags, const char *separator, struct gc_arena *gc)
+{
+    const ASN1_INTEGER *serial = X509_get_serialNumber(cert);
+#if defined(ENABLE_CRYPTO_WOLFSSL) || OPENSSL_VERSION_NUMBER < 0x10100000L
+    /* wolfSSL uses a distinct integer type. OpenSSL 1.0.2 lacks the data accessor. */
+    const unsigned char *data = serial->data;
+    int len = serial->length;
+#else
+    const unsigned char *data = ASN1_STRING_get0_data(serial);
+    int len = ASN1_STRING_length(serial);
+#endif
+    return format_hex_ex(data, len, 0, flags, separator, gc);
+}
+
 result_t
 backend_x509_get_username(char *common_name, int cn_len,
                           char *x509_username_field, X509 *peer_cert)
@@ -269,10 +284,8 @@ backend_x509_get_username(char *common_name, int cn_len,
     }
     else if (strcmp(LN_serialNumber, x509_username_field) == 0)
     {
-        ASN1_INTEGER *asn1_i = X509_get_serialNumber(peer_cert);
         struct gc_arena gc = gc_new();
-        char *serial = format_hex_ex(asn1_i->data, asn1_i->length,
-                                     0, 1 | FHE_CAPS, NULL, &gc);
+        char *serial = format_x509_serial_hex(peer_cert, 1 | FHE_CAPS, NULL, &gc);
 
         if (!serial || cn_len <= strlen(serial)+2)
         {
@@ -315,9 +328,7 @@ backend_x509_get_serial(openvpn_x509_cert_t *cert, struct gc_arena *gc)
 char *
 backend_x509_get_serial_hex(openvpn_x509_cert_t *cert, struct gc_arena *gc)
 {
-    const ASN1_INTEGER *asn1_i = X509_get_serialNumber(cert);
-
-    return format_hex_ex(asn1_i->data, asn1_i->length, 0, 1, ":", gc);
+    return format_x509_serial_hex(cert, 1, ":", gc);
 }
 
 result_t
@@ -632,7 +643,8 @@ x509_verify_ns_cert_type(openvpn_x509_cert_t *peer_cert, const int usage)
         {
             ASN1_BIT_STRING *ns;
             ns = X509_get_ext_d2i(peer_cert, NID_netscape_cert_type, NULL, NULL);
-            result = (ns && ns->length > 0 && (ns->data[0] & NS_SSL_CLIENT)) ? SUCCESS : FAILURE;
+            /* The first Netscape certificate type bit is SSL client (0x80). */
+            result = (ns && ASN1_BIT_STRING_get_bit(ns, 0)) ? SUCCESS : FAILURE;
             if (result == SUCCESS)
             {
                 msg(M_WARN, "X509: Certificate is a client certificate yet it's purpose "
@@ -660,7 +672,8 @@ x509_verify_ns_cert_type(openvpn_x509_cert_t *peer_cert, const int usage)
         {
             ASN1_BIT_STRING *ns;
             ns = X509_get_ext_d2i(peer_cert, NID_netscape_cert_type, NULL, NULL);
-            result = (ns && ns->length > 0 && (ns->data[0] & NS_SSL_SERVER)) ? SUCCESS : FAILURE;
+            /* The second Netscape certificate type bit is SSL server (0x40). */
+            result = (ns && ASN1_BIT_STRING_get_bit(ns, 1)) ? SUCCESS : FAILURE;
             if (result == SUCCESS)
             {
                 msg(M_WARN, "X509: Certificate is a server certificate yet it's purpose "
