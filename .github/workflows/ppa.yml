@@ -1,0 +1,82 @@
+name: Build and publish OpenVPN
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+# Serialize release runs and retain queued pushes to master.
+concurrency:
+  group: openvpn-ppa-${{ github.ref }}
+  queue: max
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Noble build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential fakeroot
+          sudo apt-get build-dep -y .
+      - name: Prepare unsigned source upload
+        run: |
+          version=$(dpkg-parsechangelog -SVersion)
+          upstream=${version#*:}
+          archive="openvpn-${upstream%-*}.tar.gz"
+          curl --proto '=https' --fail --location --retry 3 \
+            --output "$RUNNER_TEMP/$archive" "https://swupdate.openvpn.org/community/releases/$archive"
+          debian/build-source "$RUNNER_TEMP/$archive" "$RUNNER_TEMP/upload" \
+            "$version+ci$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT"
+      - name: Build and test the upload on Noble
+        run: |
+          cd "$RUNNER_TEMP"
+          dpkg-source -x upload/*.dsc package
+          (cd package && dpkg-buildpackage -b -us -uc -j2)
+          dpkg-source -x upload/*.dsc unit-tests
+          (cd unit-tests && DEB_BUILD_OPTIONS=parallel=2 debian/tests/unit-tests)
+      - name: Save tested source upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ppa-source
+          path: ${{ runner.temp }}/upload/
+          if-no-files-found: error
+          overwrite: true
+      - name: Save Noble binary
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: noble-deb
+          path: ${{ runner.temp }}/openvpn_*.deb
+          if-no-files-found: error
+          overwrite: true
+
+  publish:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    environment: launchpad
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ppa-source
+          path: ${{ runner.temp }}/upload
+      - name: Install Launchpad upload tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends devscripts dput gnupg
+      - name: Sign and upload to the Ultra Horizon PPA
+        env:
+          PPA_SIGNING_KEY: ${{ secrets.PPA_SIGNING_KEY }}
+          PPA_SIGNING_PASSPHRASE: ${{ secrets.PPA_SIGNING_PASSPHRASE }}
+          PPA_SIGNING_FINGERPRINT: ${{ vars.PPA_SIGNING_FINGERPRINT }}
+        run: debian/upload-ppa "$RUNNER_TEMP"/upload/*_source.changes

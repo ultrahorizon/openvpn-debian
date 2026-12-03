@@ -1,0 +1,37 @@
+#!/bin/bash
+# Sign the exact source artifacts tested by CI and submit them to Launchpad.
+set -euo pipefail
+
+options=()
+if [[ ${1:-} == --simulate ]]; then
+    options+=(--simulate)
+    shift
+fi
+if [[ $# != 1 || $1 != *_source.changes || ! -f $1 ]]; then
+    echo "Usage: $0 [--simulate] FILE_source.changes" >&2
+    exit 2
+fi
+: "${PPA_SIGNING_KEY:?Set the armored Launchpad upload key}"
+: "${PPA_SIGNING_FINGERPRINT:?Set the full fingerprint of the upload key}"
+if ! [[ $PPA_SIGNING_FINGERPRINT =~ ^([[:xdigit:]]{40}|[[:xdigit:]]{64})$ ]]; then
+    echo "Invalid PPA signing fingerprint" >&2
+    exit 1
+fi
+
+GNUPGHOME=$(mktemp -d)
+export GNUPGHOME
+trap 'gpgconf --kill gpg-agent; rm -rf -- "$GNUPGHOME"' EXIT
+printf '%s\n' "$PPA_SIGNING_KEY" | gpg --batch --import
+unset PPA_SIGNING_KEY
+gpg --batch --list-secret-keys "$PPA_SIGNING_FINGERPRINT" >/dev/null
+
+# debsign invokes GPG several times. Keep the passphrase out of argv and
+# preserve stdin for the document that debsign passes to GPG.
+cat > "$GNUPGHOME/sign" <<'SIGN'
+#!/bin/bash
+exec gpg --batch --pinentry-mode loopback --passphrase-fd 3 "$@" 3<<<"${PPA_SIGNING_PASSPHRASE:-}"
+SIGN
+chmod 700 "$GNUPGHOME/sign"
+debsign --no-conf --re-sign -p"$GNUPGHOME/sign" -k"$PPA_SIGNING_FINGERPRINT" "$1"
+unset PPA_SIGNING_PASSPHRASE
+dput "${options[@]}" ppa:ultrahorizon/ppa "$1"

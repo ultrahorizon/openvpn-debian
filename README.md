@@ -60,6 +60,22 @@ The helper packages the current commit, verifies the archive against `debian/ups
 
 For an upstream update, verify the release signature, update the checked-in hash and bump `debian/changelog`. Track OpenVPN security advisories between releases so managed hosts receive reviewed upstream fixes through the PPA. [OpenVPN release signing instructions](https://openvpn.net/community-docs/sig/) · [OpenVPN security advisories](https://openvpn.net/security-advisories/)
 
+### GitHub Actions and Launchpad
+
+Pull requests targeting `master` and pushes to `master` build the Noble binary from the generated source upload and run tests. Each push builds the tip of that push. The workflow adds `+ci<RUN_NUMBER>.<RUN_ATTEMPT>` to the Debian version in the temporary export and saves the unsigned source and tested binary as workflow artifacts.
+
+On a successful push to `master`, a separate job signs the tested source and submits it to `ppa:ultrahorizon/ppa`. Launchpad builds the published binaries for the architectures enabled on the PPA. Its build and publication status are available on the [PPA package page](https://launchpad.net/~ultrahorizon/+archive/ubuntu/ppa/+packages).
+
+Configure the GitHub Actions environment `launchpad` for deployments from `master`. The signing key's public counterpart must be registered to a Launchpad account with upload rights to the PPA.
+
+| Environment setting | Value |
+| --- | --- |
+| Secret `PPA_SIGNING_KEY` | ASCII-armored private upload key or signing subkey export |
+| Variable `PPA_SIGNING_FINGERPRINT` | Full primary fingerprint of that upload key |
+| Secret `PPA_SIGNING_PASSPHRASE` | Passphrase if the exported key is protected |
+
+To rehearse signing with a test key, set the same variables locally and run `debian/upload-ppa --simulate ../openvpn-upload/*_source.changes`. This signs the local artifacts and runs the upload checks. Re-run the entire GitHub workflow to generate a fresh version if a previous version has already been accepted.
+
 ### Contributions
 
 To make contributions:
