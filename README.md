@@ -26,6 +26,8 @@ sudo apt install openvpn
 
 Existing UH installations upgrade in place. To switch from a newer Ubuntu package, replace `VERSION` in `sudo apt install openvpn=VERSION` with the exact PPA version shown by `apt-cache policy openvpn`. For automatic updates through `unattended-upgrades`, include the PPA in its allowed origins.
 
+OpenVPN 2.7 disables the legacy `secret` static-key mode by default. If your profile uses `secret`, migrate both peers to TLS before upgrading. [Upstream upgrade notes](https://github.com/OpenVPN/openvpn/blob/v2.7.10/Changes.md#deprecated-features)
+
 ## Connect with a VPN profile
 
 Open a terminal in the directory containing the `.ovpn` profile from your VPN administrator. Replace `client.ovpn` with your profile’s filename.

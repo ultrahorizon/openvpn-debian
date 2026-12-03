@@ -13,7 +13,7 @@ archive and an output directory outside the checkout.
     sudo apt-get build-dep .
     . /etc/os-release
     base=$(dpkg-parsechangelog -SVersion)
-    debian/build-source ../openvpn-2.6.23.tar.gz ../openvpn-upload \
+    debian/build-source ../openvpn-2.7.10.tar.gz ../openvpn-upload \
       "${base}+ubuntu${VERSION_ID}~local1" "$VERSION_CODENAME"
 
 Omit the version and codename arguments to use the values in debian/changelog.
