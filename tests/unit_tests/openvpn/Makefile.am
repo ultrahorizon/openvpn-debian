@@ -3,8 +3,13 @@ AUTOMAKE_OPTIONS = foreign
 test_binaries=
 
 if HAVE_LD_WRAP_SUPPORT
+# The linker must see calls to the functions replaced by --wrap. LTO can
+# inline those calls or discard their wrappers before the linker runs.
+wrap_flags = -fno-lto
 test_binaries += argv_testdriver buffer_testdriver
 endif
+CFLAGS = @CFLAGS@ $(wrap_flags)
+LDFLAGS = @LDFLAGS@ $(wrap_flags)
 
 test_binaries += crypto_testdriver packet_id_testdriver auth_token_testdriver ncp_testdriver misc_testdriver \
 	pkt_testdriver
