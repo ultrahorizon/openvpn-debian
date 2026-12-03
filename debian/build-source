@@ -1,0 +1,61 @@
+#!/bin/bash
+# Make an unsigned Launchpad source upload from the current Git commit.
+set -euo pipefail
+
+if (( $# < 2 || $# > 3 )); then
+    echo "Usage: $0 UPSTREAM_TARBALL OUTPUT_DIRECTORY [DEBIAN_VERSION]" >&2
+    exit 2
+fi
+
+root=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
+archive=$(realpath -e -- "$1")
+output=$(realpath -m -- "$2")
+case "$output/" in
+    "$root/"*) echo "Choose an output directory outside the checkout." >&2; exit 1 ;;
+esac
+
+cd "$root"
+commit=$(git rev-parse HEAD)
+if [[ -n $(git status --porcelain --untracked-files=normal) ]]; then
+    echo "The source build packages a Git commit. Commit your changes or build from a clean checkout." >&2
+    exit 1
+fi
+
+mkdir -p -- "$output"
+stage=$(mktemp -d -- "$output/.build-source.XXXXXXXX")
+trap 'rm -rf -- "$stage"' EXIT
+mkdir "$stage/source"
+git archive "$commit" | tar -x -C "$stage/source"
+commit_date=$(git show -s --format=%cD "$commit")
+
+cd "$stage/source"
+package=$(dpkg-parsechangelog -SSource)
+base=$(dpkg-parsechangelog -SVersion)
+upstream=${base#*:}
+upstream=${upstream%-*}
+version=${3:-$base}
+if [[ "$version" != "$base" ]]; then
+    dpkg --validate-version "$version"
+    revision=${version#*:}
+    if [[ ${revision%-*} != "$upstream" ]] || ! dpkg --compare-versions "$version" gt "$base"; then
+        echo "The build version must increase the Debian revision of $base." >&2
+        exit 1
+    fi
+    series=$(dpkg-parsechangelog -SDistribution)
+    maintainer=$(dpkg-parsechangelog -SMaintainer)
+    {
+        printf '%s (%s) %s; urgency=medium\n\n' "$package" "$version" "$series"
+        printf '  * Build Git commit %s.\n\n' "$commit"
+        printf ' -- %s  %s\n\n' "$maintainer" "$commit_date"
+        cat debian/changelog
+    } > debian/changelog.new
+    mv debian/changelog.new debian/changelog
+fi
+
+release="openvpn-${upstream}.tar.gz"
+cp -- "$archive" "$stage/$release"
+(cd "$stage" && sha256sum --check --strict source/debian/upstream/release.sha256)
+mv -- "$stage/$release" "$stage/${package}_${upstream}.orig.tar.gz"
+dpkg-buildpackage -S -sa -us -uc
+mv -f -- "$stage"/*.orig.tar.gz "$stage"/*.debian.tar.* "$stage"/*.dsc \
+    "$stage"/*.buildinfo "$stage"/*.changes "$output/"

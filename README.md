@@ -47,13 +47,18 @@ make check
 
 **It is crucial that `make check` is executed in order to verify that the underlying cryptographic operations of OpenVPN are sound.**
 
-### Build the Debian package
+### Build the Noble source package
 
-The changes to the upstream source are kept directly in the tree. `debian/source/options` tells `dpkg-source` to collect them into a single patch, `debian/patches/debian-changes`, when the source package is built. That file is generated; don't commit it.
+From a clean checkout on Noble with the package build dependencies installed, supply the upstream release archive and a separate output directory.
 
-1. Put the upstream release tarball next to the tree as `openvpn_<version>.orig.tar.gz` (for example from https://swupdate.openvpn.org/community/releases/, checking its signature).
-2. Set the series in `debian/changelog`. Launchpad takes one series per upload, so give each series its own version, for example `2.6.23-0uh1~noble1`. Only noble is built and tested; older series would at least need `systemd-dev` replaced in `Build-Depends`.
-3. Build and sign the source package with `debuild -S -sa`, then upload it with `dput ppa:ultrahorizon/ppa ../openvpn_<version>_source.changes`.
+```sh
+sudo apt-get build-dep .
+debian/build-source ../openvpn-2.6.23.tar.gz ../openvpn-upload
+```
+
+The helper packages the current commit, verifies the archive against `debian/upstream/release.sha256`, and builds an unsigned source upload in a temporary export. The output includes the original archive and the generated quilt patch in the Debian source archive. To build the binary locally, unpack the generated `.dsc` with `dpkg-source -x` and run `dpkg-buildpackage -b -us -uc` in the extracted directory.
+
+For an upstream update, verify the release signature, update the checked-in hash and bump `debian/changelog`. Track OpenVPN security advisories between releases so managed hosts receive reviewed upstream fixes through the PPA. [OpenVPN release signing instructions](https://openvpn.net/community-docs/sig/) · [OpenVPN security advisories](https://openvpn.net/security-advisories/)
 
 ### Contributions
 

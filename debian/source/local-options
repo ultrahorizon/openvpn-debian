@@ -1,0 +1,3 @@
+# Keep UH changes in the source tree after an in-place dpkg-buildpackage.
+# debian/build-source keeps all generated quilt state in a temporary export.
+no-unapply-patches
