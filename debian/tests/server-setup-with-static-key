@@ -20,11 +20,11 @@ openvpn --config static.conf --verb 4 >"$log" 2>&1 &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true; wait "$pid" || true' EXIT
 for ((attempt = 0; attempt < 20; attempt++)); do
-    grep -Fq 'Initialization Sequence Completed' "$log" && break
+    grep -Fq 'UDPv4 link local (bound)' "$log" && break
     kill -0 "$pid"
     sleep 1
 done
-grep -F 'Initialization Sequence Completed' "$log"
+grep -F 'UDPv4 link local (bound)' "$log"
 grep -F "TUN/TAP device $device opened" "$log"
 ip -4 addr show dev "$device" | grep -F 'inet 10.9.8.1 peer 10.9.8.2'
 ss -lunp 'sport = :1194' | grep -F "pid=$pid,"
