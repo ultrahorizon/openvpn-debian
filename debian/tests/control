@@ -1,9 +1,15 @@
 Tests: server-setup-with-ca
-Depends: @, easy-rsa
-Restrictions: needs-root, isolation-machine, allow-stderr
+Depends: @, easy-rsa, iproute2
+Restrictions: needs-root, isolation-machine, allow-stderr, skippable
+
+Test-Command: debian/tests/server-setup-with-ca dco
+Features: test-name=server-setup-with-ca-dco
+Depends: @, easy-rsa, iproute2
+Restrictions: needs-root, isolation-machine, allow-stderr, skippable
 
 Tests: server-setup-with-static-key
-Restrictions: needs-root, isolation-machine, allow-stderr
+Depends: @, iproute2
+Restrictions: needs-root, isolation-machine, allow-stderr, skippable
 
 Tests: unit-tests
 Depends: libcmocka-dev, @builddeps@

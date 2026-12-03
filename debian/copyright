@@ -49,10 +49,6 @@ Files: tests/unit_tests/openvpn/test_ncp.c
 Copyright: 2019-2021 Arne Schwabe <arne@rfc2549.org>
 License: GPL-2
 
-Files: build/ltrc.inc
-Copyright: 2008-2012 Alon Bar-Lev <alon.barlev@gmail.com>
-License: GPL-2
-
 Files: src/openvpnmsica/*
 Copyright: 2018-2021 Simon Rozman <simon@rozman.si>
 License: GPL-2
@@ -93,15 +89,13 @@ Files: include/openvpn-msg.h
 Copyright: 2011-2021 Heiko Hund <heiko.hund@sophos.com>
 License: GPL-2
 
-Files: src/openvpn/block_dns.c
-       src/plugins/auth-pam/auth-pam.c
+Files: src/plugins/auth-pam/auth-pam.c
 Copyright: 2002-2018 OpenVPN Inc <sales@openvpn.net>
            2015-2016 <iam@valdikss.org.ru>
            2016-2021 Selva Nair <selva.nair@gmail.com>
 License: GPL-2
 
-Files: src/openvpn/block_dns.h
-       src/openvpnserv/validate.h
+Files: src/openvpnserv/validate.h
        src/openvpnserv/validate.c
 Copyright: 2016-2021 Selva Nair <selva.nair@gmail.com>
 License: GPL-2
@@ -231,10 +225,8 @@ License: GPL-2
  PURPOSE.  See the GNU General Public License for more
  details.
  .
- You should have received a copy of the GNU General Public
- License along with this package; if not, write to the Free
- Software Foundation, Inc., 51 Franklin St, Fifth Floor,
- Boston, MA  02110-1301 USA
+ You should have received a copy of the GNU General Public License
+ along with this program.  If not, see https://www.gnu.org/licenses/.
  .
  On Debian systems, the full text of the GNU General Public
  License version 2 can be found in the file

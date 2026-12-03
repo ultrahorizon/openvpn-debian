@@ -36,7 +36,7 @@ Depends:
 Suggests:
  openssl,
  resolvconf,
- openvpn-dco-dkms,
+ ovpn-dkms [linux-any],
  openvpn-systemd-resolved,
 Recommends: easy-rsa
 Description: virtual private network daemon (Ultra Horizon build with uh-xor)

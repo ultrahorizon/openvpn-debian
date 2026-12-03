@@ -4,7 +4,7 @@ set -euxo pipefail
 dh_update_autotools_config
 dh_autoreconf
 debian/rules override_dh_auto_configure
-debian/rules override_dh_auto_build
+dh_auto_build
 
 # Configure can disable the suite if cmocka is unavailable. Require a
 # successful core test from this invocation as well as make's exit status.

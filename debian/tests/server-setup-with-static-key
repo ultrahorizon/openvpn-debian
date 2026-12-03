@@ -1,64 +1,30 @@
 #!/bin/bash
+# 2.7 requires explicit opt-in for the legacy static-key mode.
+set -euxo pipefail
 
-# ----------------------------------------------
-# Test an OpenVPN server setup with a static key
-# ----------------------------------------------
+[[ -c /dev/net/tun ]] || exit 77
+device=tun0
+log="$AUTOPKGTEST_ARTIFACTS/openvpn-static.log"
+cd "$AUTOPKGTEST_TMP"
+openvpn --genkey secret static.key
+cat > static.conf <<CONFIG
+dev $device
+proto udp4
+ifconfig 10.9.8.1 10.9.8.2
+secret static.key
+cipher AES-256-CBC
+allow-deprecated-insecure-static-crypto
+CONFIG
 
-set -ex
-
-CONFIG_DIR=/etc/openvpn
-STATIC_KEY=static.key
-DEVICE=tun0
-IP_SERVER=10.9.8.1
-IP_CLIENT=10.9.8.2
-LOG_FILE=$AUTOPKGTEST_TMP/openvpn.log
-
-# Print information message to stdout
-info() {
-  echo "[I] $1"
-}
-
-info "Generate the static key inside the config directory"
-cd $CONFIG_DIR
-openvpn --genkey secret $STATIC_KEY
-
-info "Create the config file"
-cat << EOF > $CONFIG_DIR/$DEVICE.conf
-dev $DEVICE
-ifconfig $IP_SERVER $IP_CLIENT
-secret $CONFIG_DIR/$STATIC_KEY
-cipher DES-EDE3-CBC
-EOF
-
-info "Start an OpenVPN process in background and redirect its output to a file"
-openvpn --config $CONFIG_DIR/$DEVICE.conf --verb 6 > $LOG_FILE &
-
-info "Give some time to start the process, check if the TUN device is opened"
-count=1
-until [ -f $LOG_FILE ] && cat $LOG_FILE | grep "TUN/TAP device $DEVICE opened"; do
-  [ $count -gt 9 ] && exit 5
-  count=$(expr $count + 1)
-  sleep 1
+openvpn --config static.conf --verb 4 >"$log" 2>&1 &
+pid=$!
+trap 'kill "$pid" 2>/dev/null || true; wait "$pid" || true' EXIT
+for ((attempt = 0; attempt < 20; attempt++)); do
+    grep -Fq 'Initialization Sequence Completed' "$log" && break
+    kill -0 "$pid"
+    sleep 1
 done
-
-info "Check if the $DEVICE was created and if the state is UNKNOWN at this point"
-ip address show $DEVICE | grep 'state UNKNOWN'
-
-info "Check if OpenVPN is listening on port 1194 (default port)"
-ss -lnptu | grep -E '([0-9]{1,3}\.){3}[0-9]{1,3}:1194.*users:\(\(\"openvpn\"'
-
-info "Check if the $STATIC_KEY is used by OpenVPN"
-cat $LOG_FILE | grep "shared_secret_file = '$CONFIG_DIR/$STATIC_KEY'"
-
-info "Check if the $DEVICE is linked"
-cat $LOG_FILE | grep "net_iface_up: set $DEVICE up"
-
-info "Check if the specified IP addresses were configured"
-cat $LOG_FILE | grep "net_addr_ptp_v4_add: $IP_SERVER peer $IP_CLIENT dev tun0"
-
-# Clean up: kill tha OpenVPN process, remove the $DEVICE created and $STATIC_KEY
-cleanup() {
-  pkill openvpn
-  rm $CONFIG_DIR/$STATIC_KEY
-}
-trap cleanup INT TERM EXIT
+grep -F 'Initialization Sequence Completed' "$log"
+grep -F "TUN/TAP device $device opened" "$log"
+ip -4 addr show dev "$device" | grep -F 'inet 10.9.8.1 peer 10.9.8.2'
+ss -lunp 'sport = :1194' | grep -F "pid=$pid,"
