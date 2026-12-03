@@ -87,7 +87,8 @@ def test_port_share(mask):
                 backend, _ = web.accept()
                 with backend:
                     backend.settimeout(10)
-                    assert read_exact(backend, len(request)) == request
+                    if read_exact(backend, len(request)) != request:
+                        raise AssertionError("Port sharing changed the forwarded HTTP request")
 
 
 def test_socks_udp():
@@ -106,9 +107,12 @@ def test_socks_udp():
                 with connection:
                     connection.settimeout(10)
                     version, nmethods = read_exact(connection, 2)
-                    assert version == 5 and 0 in read_exact(connection, nmethods)
+                    methods = read_exact(connection, nmethods)
+                    if version != 5 or 0 not in methods:
+                        raise AssertionError("Expected SOCKS5 greeting offering no authentication")
                     connection.sendall(b"\x05\x00")  # no authentication
-                    assert read_exact(connection, 10) == b"\x05\x03\x00\x01" + bytes(6)
+                    if read_exact(connection, 10) != b"\x05\x03\x00\x01" + bytes(6):
+                        raise AssertionError("Unexpected SOCKS5 UDP ASSOCIATE request")
                     connection.sendall(b"\x05\x00\x00\x01" + address + struct.pack("!H", relay_port))
                     client_addr = None
                     deadline = time.monotonic() + 10
@@ -119,10 +123,12 @@ def test_socks_udp():
                             continue
                         packet, sender = relay.recvfrom(65535)
                         if sender == server_addr:
-                            assert client_addr is not None
+                            if client_addr is None:
+                                raise AssertionError("Relay received a reply before a client packet")
                             relay.sendto(header + packet, client_addr)
                         else:
-                            assert packet.startswith(header)
+                            if not packet.startswith(header):
+                                raise AssertionError("Incorrect SOCKS5 UDP destination header")
                             client_addr = sender
                             relay.sendto(packet[len(header):], server_addr)
                     raise TimeoutError("VPN handshake through SOCKS5 failed")
