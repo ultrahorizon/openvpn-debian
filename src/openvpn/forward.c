@@ -1835,6 +1835,20 @@ process_outgoing_link(struct context *c)
                 struct link_socket_actual *to_addr = c->c2.to_link_addr;
                 int size_delta = 0;
 
+                if (c->options.ce.xor_mask_length > 0)
+                {
+                    /* A control packet can still be owned by the reliable
+                     * queue. Preserve its bytes for later retransmissions. */
+                    struct buffer *work = &c->c2.buffers->xor_write_buf;
+                    if (!buf_defined(work))
+                    {
+                        *work = alloc_buf(BUF_SIZE(&c->c2.frame));
+                    }
+                    ASSERT(buf_init(work, c->c2.frame.buf.headroom));
+                    ASSERT(buf_copy(work, &c->c2.to_link));
+                    c->c2.to_link = *work;
+                }
+
                 /* If Socks5 over UDP, prepend header */
                 socks_preprocess_outgoing_link(c, &to_addr, &size_delta);
 

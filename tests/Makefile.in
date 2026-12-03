@@ -487,6 +487,7 @@ dist_noinst_SCRIPTS = \
 	t_cltsrv-down.sh \
 	t_lpback.sh \
 	t_net.sh \
+	t_uh_xor_retry.py \
 	update_t_client_ips.sh
 
 dist_noinst_DATA = \
@@ -1016,7 +1017,7 @@ distdir-am: $(DISTFILES)
 	done
 check-am: all-am
 	$(MAKE) $(AM_MAKEFLAGS) $(check_PROGRAMS)
-	$(MAKE) $(AM_MAKEFLAGS) check-TESTS
+	$(MAKE) $(AM_MAKEFLAGS) check-TESTS check-local
 check: check-recursive
 all-am: Makefile $(SCRIPTS) $(DATA)
 installdirs: installdirs-recursive
@@ -1146,7 +1147,7 @@ uninstall-am:
 .MAKE: $(am__recursive_targets) check-am install-am install-strip
 
 .PHONY: $(am__recursive_targets) CTAGS GTAGS TAGS all all-am \
-	am--depfiles check check-TESTS check-am clean \
+	am--depfiles check check-TESTS check-am check-local clean \
 	clean-checkPROGRAMS clean-generic clean-libtool cscopelist-am \
 	ctags ctags-am distclean distclean-compile distclean-generic \
 	distclean-libtool distclean-tags distdir dvi dvi-am html \
@@ -1162,6 +1163,9 @@ uninstall-am:
 
 .PRECIOUS: Makefile
 
+# Quilt source packages do not preserve executable bits on added files.
+@WIN32_FALSE@check-local:
+@WIN32_FALSE@	$(TESTS_ENVIRONMENT) python3 "$(srcdir)/t_uh_xor_retry.py"
 
 # Tell versions [3.59,3.63) of GNU make to not export all variables.
 # Otherwise a system limit (for SysV at least) may be exceeded.

@@ -96,6 +96,9 @@ struct context_buffers
     /* miscellaneous buffer, used by ping, occ, etc. */
     struct buffer aux_buf;
 
+    /* Private send buffer allocated on the first uh-xor write. */
+    struct buffer xor_write_buf;
+
     /* workspace buffers used by crypto routines */
     struct buffer encrypt_buf;
     struct buffer decrypt_buf;

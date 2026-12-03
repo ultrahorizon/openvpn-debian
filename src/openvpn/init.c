@@ -3695,6 +3695,7 @@ free_context_buffers(struct context_buffers *b)
         free_buf(&b->read_link_buf);
         free_buf(&b->read_tun_buf);
         free_buf(&b->aux_buf);
+        free_buf(&b->xor_write_buf);
 
 #ifdef USE_COMP
         free_buf(&b->compress_buf);

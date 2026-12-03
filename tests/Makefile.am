@@ -17,6 +17,10 @@ SUBDIRS = unit_tests
 if !WIN32
 test_scripts = t_client.sh t_lpback.sh t_cltsrv.sh
 
+# Quilt source packages do not preserve executable bits on added files.
+check-local:
+	$(TESTS_ENVIRONMENT) python3 "$(srcdir)/t_uh_xor_retry.py"
+
 check_PROGRAMS = ntlm_support
 if HAVE_SITNL
 test_scripts += t_net.sh
@@ -31,6 +35,7 @@ dist_noinst_SCRIPTS = \
 	t_cltsrv-down.sh \
 	t_lpback.sh \
 	t_net.sh \
+	t_uh_xor_retry.py \
 	update_t_client_ips.sh
 
 dist_noinst_DATA = \
