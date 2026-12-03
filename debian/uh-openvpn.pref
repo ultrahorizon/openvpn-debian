@@ -1,0 +1,7 @@
+Package: openvpn
+Pin: release o=LP-PPA-ultrahorizon
+Pin-Priority: 999
+
+Package: openvpn
+Pin: version *
+Pin-Priority: -1

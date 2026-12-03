@@ -11,9 +11,7 @@ endif
 
 #export DH_VERBOSE=1
 
-# The binary package is openvpn-uh, but it installs the same files, init
-# script and systemd units as Debian's openvpn package.
-PKGDIR	:= $(CURDIR)/debian/openvpn-uh
+PKGDIR	:= $(CURDIR)/debian/openvpn
 export DEB_BUILD_MAINT_OPTIONS = hardening=+all
 
 %:
@@ -22,7 +20,7 @@ export DEB_BUILD_MAINT_OPTIONS = hardening=+all
 override_dh_auto_configure:
 	-test -f tests/t_client.sh.not || mv tests/t_client.sh tests/t_client.sh.not
 	$(ENV_VARS) dh_auto_configure -- $(shell dpkg-buildflags --export=configure) --host=$(DEB_HOST_GNU_TYPE) --build=$(DEB_BUILD_GNU_TYPE) --prefix=/usr --mandir=\$${prefix}/share/man --includedir=\$${prefix}/include/openvpn \
-		--docdir=\$${prefix}/share/doc/openvpn-uh \
+		--docdir=\$${prefix}/share/doc/openvpn \
 		--disable-unit-tests \
 		--enable-pkcs11 \
 		--enable-x509-alt-username \
@@ -69,10 +67,8 @@ override_dh_auto_install:
 	# append Debian's tmpfiles conf to upstream's on Linux (systemd)
 ifeq ($(DEB_HOST_ARCH_OS), linux)
 	cat debian/openvpn.conf >> $(PKGDIR)/usr/lib/tmpfiles.d/openvpn.conf
-	# dh_installsystemd --name=openvpn only picks up debian/openvpn.service
-	install -D -m 644 debian/openvpn@.service $(PKGDIR)/usr/lib/systemd/system/openvpn@.service
 endif
-	$(RM) $(PKGDIR)/usr/share/doc/openvpn-uh/COPYING
+	$(RM) $(PKGDIR)/usr/share/doc/openvpn/COPYING
 
 override_dh_link:
 	dh_link usr/lib/$(DEB_HOST_MULTIARCH)/openvpn/plugins/openvpn-plugin-auth-pam.so  usr/lib/openvpn/openvpn-plugin-auth-pam.so
@@ -82,16 +78,16 @@ override_dh_link:
 override_dh_installexamples:
 	dh_installexamples
 	## remove windoze stuff
-	$(RM) -r $(PKGDIR)/usr/share/doc/openvpn-uh/examples/easy-rsa/Windows
-	$(RM) -r $(PKGDIR)/usr/share/doc/openvpn-uh/sample
+	$(RM) -r $(PKGDIR)/usr/share/doc/openvpn/examples/easy-rsa/Windows
+	$(RM) -r $(PKGDIR)/usr/share/doc/openvpn/sample
 	# remove gitignore file from samples
-	$(RM) $(PKGDIR)/usr/share/doc/openvpn-uh/examples/sample-keys/.gitignore
+	$(RM) $(PKGDIR)/usr/share/doc/openvpn/examples/sample-keys/.gitignore
 
 override_dh_installinit:
-	dh_installinit --name=openvpn --no-start -- defaults 16 80
+	dh_installinit --no-start -- defaults 16 80
 
 override_dh_compress:
 	dh_compress --exclude=.cnf --exclude=pkitool
 
 override_dh_installsystemd:
-	dh_installsystemd --name=openvpn --no-restart-after-upgrade -r
+	dh_installsystemd --no-restart-after-upgrade -r

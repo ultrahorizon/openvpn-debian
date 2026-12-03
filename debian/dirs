@@ -6,7 +6,7 @@ etc/network/if-down.d
 usr/share/bash-completion/completions
 usr/sbin
 usr/share/man/man8
-usr/share/doc/openvpn-uh
+usr/share/doc/openvpn
 usr/share/openvpn
 usr/include/openvpn
 var/log/openvpn

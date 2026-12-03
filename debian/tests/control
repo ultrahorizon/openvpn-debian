@@ -1,5 +1,5 @@
 Tests: server-setup-with-ca
-Depends: openvpn-uh, easy-rsa
+Depends: @, easy-rsa
 Restrictions: needs-root, isolation-machine, allow-stderr
 
 Tests: server-setup-with-static-key

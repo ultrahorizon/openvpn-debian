@@ -1,4 +1,4 @@
-Source: openvpn-uh
+Source: openvpn
 Section: net
 Priority: optional
 Maintainer: Ultra Horizon Ltd <engineering@ultra-horizon.com>
@@ -25,7 +25,7 @@ Homepage: https://openvpn.net/community/
 Vcs-Git: https://github.com/ultrahorizon/openvpn-debian.git
 Vcs-Browser: https://github.com/ultrahorizon/openvpn-debian
 
-Package: openvpn-uh
+Package: openvpn
 Architecture: any
 Depends:
  debconf | debconf-2.0,
@@ -38,9 +38,6 @@ Suggests:
  openvpn-dco-dkms,
  openvpn-systemd-resolved,
 Recommends: easy-rsa
-Provides: openvpn (= ${binary:Version})
-Conflicts: openvpn
-Replaces: openvpn
 Description: virtual private network daemon (Ultra Horizon build with uh-xor)
  OpenVPN is an application to securely tunnel IP networks over a
  single UDP or TCP port. It can be used to access remote sites, make
@@ -56,4 +53,4 @@ Description: virtual private network daemon (Ultra Horizon build with uh-xor)
  .
  This is Ultra Horizon's build of OpenVPN. It adds the uh-xor option, which
  obfuscates the connection so that it is harder for deep packet inspection to
- detect. It replaces the distribution's openvpn package.
+ detect.

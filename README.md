@@ -2,24 +2,23 @@
 
 - This is a fork of [OpenVPN (Debian)](https://salsa.debian.org/debian/openvpn) - a secure tunneling daemon.
 - This fork contains modifications to OpenVPN that assist with evading detection in DPI censored networks.
-- This repository is a direct representation of the `openvpn-uh` package available from the [Ultra Horizon PPA](https://launchpad.net/~ultrahorizon/+archive/ubuntu/ppa).
-- `openvpn-uh` provides, conflicts with and replaces the distribution's `openvpn` package, so installing it swaps out `openvpn` and later Ubuntu updates to `openvpn` are not installed over it. (Up to 2.6.12 this package was called `openvpn`.)
+- Ultra Horizon publishes the source and binary packages as `openvpn` in the [Ultra Horizon PPA](https://launchpad.net/~ultrahorizon/+archive/ubuntu/ppa). The executable is `/usr/sbin/openvpn`.
 - This version of OpenVPN is used within UH VPN Server, available from [UH VPN](https://uh-vpn.com).
 
-### Install via apt
+### Install or upgrade on a managed Ubuntu host
 
-```bash
+The current build targets Ubuntu 24.04 (Noble). Deploy the preference from this checkout on hosts that require UH-XOR, before installing or upgrading OpenVPN.
+
+```sh
+sudo install -m 0644 debian/uh-openvpn.pref /etc/apt/preferences.d/uh-openvpn
 sudo add-apt-repository ppa:ultrahorizon/ppa
 sudo apt-get update
-sudo apt-get install openvpn-uh
+apt-cache policy openvpn
 ```
 
-### Upgrading from `openvpn` 2.6.12 or earlier
+Check that the candidate comes from the Ultra Horizon PPA with priority 999. Then run `sudo apt-get install openvpn`. Existing UH installations upgrade in place with the same package name, configuration paths and service units. If the package was held, run `sudo apt-mark unhold openvpn` after setting the preference and checking the candidate.
 
-- Run `sudo apt-get install openvpn-uh`. apt removes `openvpn` and installs `openvpn-uh` in one step; the files in `/etc` are kept.
-- If `openvpn` is on hold (`apt-mark showhold`), run `sudo apt-mark unhold openvpn` first, or apt refuses the swap.
-- Running OpenVPN processes keep the old binary until they restart. On Ubuntu, `needrestart` usually restarts services that use it straight away.
-- `openvpn` is left in the `rc` (config files) state. Don't purge it: its purge script disables `openvpn.service` and the `/etc/init.d/openvpn` links, which now belong to `openvpn-uh`.
+The preference applies to `openvpn` alone and excludes other archives for that package. An already-installed newer Ubuntu version can require an explicit one-time downgrade. Select the exact UH version shown by `apt-cache policy openvpn` when planning that migration. Hosts using unattended-upgrades also need the PPA in their allowed origins to install UH updates automatically.
 
 ### Configure UH-XOR
 
@@ -52,9 +51,9 @@ make check
 
 The changes to the upstream source are kept directly in the tree. `debian/source/options` tells `dpkg-source` to collect them into a single patch, `debian/patches/debian-changes`, when the source package is built. That file is generated; don't commit it.
 
-1. Put the upstream release tarball next to the tree as `openvpn-uh_<version>.orig.tar.gz` (for example from https://swupdate.openvpn.org/community/releases/, checking its signature).
+1. Put the upstream release tarball next to the tree as `openvpn_<version>.orig.tar.gz` (for example from https://swupdate.openvpn.org/community/releases/, checking its signature).
 2. Set the series in `debian/changelog`. Launchpad takes one series per upload, so give each series its own version, for example `2.6.23-0uh1~noble1`. Only noble is built and tested; older series would at least need `systemd-dev` replaced in `Build-Depends`.
-3. Build and sign the source package with `debuild -S -sa`, then upload it with `dput ppa:ultrahorizon/ppa ../openvpn-uh_<version>_source.changes`.
+3. Build and sign the source package with `debuild -S -sa`, then upload it with `dput ppa:ultrahorizon/ppa ../openvpn_<version>_source.changes`.
 
 ### Contributions
 
