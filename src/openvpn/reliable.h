@@ -5,7 +5,7 @@
  *             packet encryption, packet authentication, and
  *             packet compression.
  *
- *  Copyright (C) 2002-2024 OpenVPN Inc <sales@openvpn.net>
+ *  Copyright (C) 2002-2026 OpenVPN Inc <sales@openvpn.net>
  *
  *  This program is free software; you can redistribute it and/or modify
  *  it under the terms of the GNU General Public License version 2
@@ -17,8 +17,7 @@
  *  GNU General Public License for more details.
  *
  *  You should have received a copy of the GNU General Public License along
- *  with this program; if not, write to the Free Software Foundation, Inc.,
- *  51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
+ *  with this program; if not, see <https://www.gnu.org/licenses/>.
  */
 
 
@@ -91,9 +90,9 @@ struct reliable_entry
     interval_t timeout;
     time_t next_try;
     packet_id_type packet_id;
-    size_t n_acks;  /* Number of acks received for packets with higher PID.
-                     * Used for fast retransmission when there were at least
-                     * N_ACK_RETRANSMIT. */
+    size_t n_acks; /* Number of acks received for packets with higher PID.
+                    * Used for fast retransmission when there were at least
+                    * N_ACK_RETRANSMIT. */
     int opcode;
     struct buffer buf;
 };
@@ -135,8 +134,7 @@ struct reliable
  * @li True, if processing was successful.
  * @li False, if an error occurs during processing.
  */
-bool reliable_ack_read(struct reliable_ack *ack,
-                       struct buffer *buf, const struct session_id *sid);
+bool reliable_ack_read(struct reliable_ack *ack, struct buffer *buf, const struct session_id *sid);
 
 
 /**
@@ -156,9 +154,8 @@ bool reliable_ack_read(struct reliable_ack *ack,
  * @li True, if processing was successful.
  * @li False, if an error occurs during processing.
  */
-bool
-reliable_ack_parse(struct buffer *buf, struct reliable_ack *ack,
-                   struct session_id *session_id_remote);
+bool reliable_ack_parse(struct buffer *buf, struct reliable_ack *ack,
+                        struct session_id *session_id_remote);
 
 /**
  * Remove acknowledged packets from a reliable structure.
@@ -238,9 +235,7 @@ reliable_ack_outstanding(struct reliable_ack *ack)
  * @li True, if processing was successful.
  * @li False, if an error occurs during processing.
  */
-bool reliable_ack_write(struct reliable_ack *ack,
-                        struct reliable_ack *ack_mru,
-                        struct buffer *buf,
+bool reliable_ack_write(struct reliable_ack *ack, struct reliable_ack *ack_mru, struct buffer *buf,
                         const struct session_id *sid, int max, bool prepend);
 
 /** @} name Functions for processing outgoing acknowledgments */
@@ -363,8 +358,8 @@ struct buffer *reliable_get_buf(struct reliable *rel);
  * @param pid The packet's packet ID.
  * @param opcode The packet's opcode.
  */
-void reliable_mark_active_incoming(struct reliable *rel, struct buffer *buf,
-                                   packet_id_type pid, int opcode);
+void reliable_mark_active_incoming(struct reliable *rel, struct buffer *buf, packet_id_type pid,
+                                   int opcode);
 
 /**
  * Record a packet ID for later acknowledgment.
@@ -400,7 +395,6 @@ bool reliable_ack_acknowledge_packet_id(struct reliable_ack *ack, packet_id_type
 struct reliable_entry *reliable_get_entry_sequenced(struct reliable *rel);
 
 
-
 /**
  * Copies the first n acks from \c ack to \c ack_mru
  *
@@ -408,8 +402,7 @@ struct reliable_entry *reliable_get_entry_sequenced(struct reliable *rel);
  * @param ack_mru The reliable structure to insert the acks into
  * @param n The number of ACKS to copy
  */
-void
-copy_acks_to_mru(struct reliable_ack *ack, struct reliable_ack *ack_mru, int n);
+void copy_acks_to_mru(struct reliable_ack *ack, struct reliable_ack *ack_mru, int n);
 
 
 /**
@@ -452,8 +445,7 @@ struct buffer *reliable_get_buf_output_sequenced(struct reliable *rel);
  *  @return the number of buffer that are available for sending without
  *             breaking ack sequence
  * */
-int
-reliable_get_num_output_sequenced_available(struct reliable *rel);
+int reliable_get_num_output_sequenced_available(struct reliable *rel);
 
 /**
  * Mark the reliable entry associated with the given buffer as
