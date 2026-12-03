@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+"""Print the GitHub Actions matrix for released Ubuntu series in standard support."""
+
+import argparse
+import csv
+import json
+from datetime import date, datetime, timezone
+from urllib.parse import urlencode
+from urllib.request import urlopen
+
+
+def release_matrix(rows, today):
+    include = []
+    latest_known = date.min
+    for row in rows:
+        released = date.fromisoformat(row["release"])
+        latest_known = max(latest_known, released)
+        if released <= today <= date.fromisoformat(row["eol"]):
+            version = row["version"].split()[0]  # e.g. "24.04 LTS"
+            include.append({"series": row["series"], "version": version})
+
+    # By the next six-monthly release month, distro-info-data should list it.
+    months_since = 12 * (today.year - latest_known.year) + today.month - latest_known.month
+    if months_since >= 6 or not include:
+        raise ValueError("Ubuntu release data is incomplete or outdated. Update distro-info-data.")
+    return {"include": include}
+
+
+def needs_source(target, base_version):
+    archive = "https://api.launchpad.net/1.0/~ultrahorizon/+archive/ubuntu/ppa"
+    params = urlencode({
+        "ws.op": "getPublishedSources",
+        "source_name": "openvpn",
+        "exact_match": "true",
+        "distro_series": f"https://api.launchpad.net/1.0/ubuntu/{target['series']}",
+        "status": "Published",
+        "order_by_date": "true",
+        "ws.size": 1,
+    })
+    with urlopen(f"{archive}?{params}", timeout=30) as response:
+        results = json.load(response)
+    entries = results["entries"]
+    if not isinstance(entries, list) or len(entries) != min(1, results["total_size"]):
+        raise ValueError(f"Invalid Launchpad publication list for {target['series']}")
+    if not entries:
+        return True
+    version = entries[0]["source_package_version"]
+    if not isinstance(version, str) or not version:
+        raise ValueError(f"Missing Launchpad source version for {target['series']}")
+    return not version.startswith(f"{base_version}+ubuntu{target['version']}+ci")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--missing", metavar="BASE_VERSION",
+                        help="include only series missing a published PPA source for this revision")
+    args = parser.parse_args()
+    with open("/usr/share/distro-info/ubuntu.csv", encoding="utf-8", newline="") as data:
+        matrix = release_matrix(csv.DictReader(data), datetime.now(timezone.utc).date())
+    if args.missing is not None:
+        matrix["include"] = [t for t in matrix["include"] if needs_source(t, args.missing)]
+    print(json.dumps(matrix, separators=(",", ":")))

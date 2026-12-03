@@ -7,7 +7,9 @@
 
 ### Install or upgrade on a managed Ubuntu host
 
-The current build targets Ubuntu 24.04 (Noble). Deploy the preference from this checkout on hosts that require UH-XOR, before installing or upgrading OpenVPN.
+The PPA workflow targets Ubuntu LTS and interim releases throughout standard support. In December 2026 these are 22.04 LTS (Jammy), 24.04 LTS (Noble), 26.04 LTS (Resolute) and 26.10 (Stonking). Check that your release has a published binary on the [PPA package page](https://launchpad.net/~ultrahorizon/+archive/ubuntu/ppa/+packages).
+
+Deploy the preference from this checkout on hosts that require UH-XOR, before installing or upgrading OpenVPN.
 
 ```sh
 sudo install -m 0644 debian/uh-openvpn.pref /etc/apt/preferences.d/uh-openvpn
@@ -47,24 +49,29 @@ make check
 
 **It is crucial that `make check` is executed in order to verify that the underlying cryptographic operations of OpenVPN are sound.**
 
-### Build the Noble source package
+### Build an Ubuntu source package
 
-From a clean checkout on Noble with the package build dependencies installed, supply the upstream release archive and a separate output directory.
+From a clean checkout on the target Ubuntu release, use that system’s codename and version to prepare a source upload.
 
 ```sh
 sudo apt-get build-dep .
-debian/build-source ../openvpn-2.6.23.tar.gz ../openvpn-upload
+. /etc/os-release
+base=$(dpkg-parsechangelog -SVersion)
+debian/build-source ../openvpn-2.6.23.tar.gz ../openvpn-upload \
+  "${base}+ubuntu${VERSION_ID}~local1" "$VERSION_CODENAME"
 ```
 
-The helper packages the current commit, verifies the archive against `debian/upstream/release.sha256`, and builds an unsigned source upload in a temporary export. The output includes the original archive and the generated quilt patch in the Debian source archive. To build the binary locally, unpack the generated `.dsc` with `dpkg-source -x` and run `dpkg-buildpackage -b -us -uc` in the extracted directory.
+Omit both the version and codename arguments to build the version and distribution recorded in `debian/changelog`. The helper packages the current commit, verifies the archive against `debian/upstream/release.sha256`, and builds an unsigned source upload in a temporary export. The output includes the original archive and the generated quilt patch in the Debian source archive. To build the binary locally, unpack the generated `.dsc` with `dpkg-source -x` and run `dpkg-buildpackage -b -us -uc` in the extracted directory.
 
 For an upstream update, verify the release signature, update the checked-in hash and bump `debian/changelog`. Track OpenVPN security advisories between releases so managed hosts receive reviewed upstream fixes through the PPA. [OpenVPN release signing instructions](https://openvpn.net/community-docs/sig/) · [OpenVPN security advisories](https://openvpn.net/security-advisories/)
 
 ### GitHub Actions and Launchpad
 
-Pull requests targeting `master` and pushes to `master` build the Noble binary from the generated source upload and run tests. Each push builds the tip of that push. The workflow adds `+ci<RUN_NUMBER>.<RUN_ATTEMPT>` to the Debian version in the temporary export and saves the unsigned source and tested binary as workflow artifacts.
+Pull requests targeting `master` and pushes to `master` build a separate source upload for every released Ubuntu series in standard support, using the release dates from Ubuntu’s `distro-info-data` package. Each build runs in the matching Ubuntu container. CI extracts the source upload, builds the binary, runs the tests and installs the resulting package. A weekly check also builds releases that still need a source upload for the current packaging revision. GitHub disables the schedule after 60 days of inactivity in a public repository. You can re-enable it from the Actions tab. [GitHub schedule documentation](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)
 
-On a successful push to `master`, a separate job signs the tested source and submits it to `ppa:ultrahorizon/ppa`. Launchpad builds the published binaries for the architectures enabled on the PPA. Its build and publication status are available on the [PPA package page](https://launchpad.net/~ultrahorizon/+archive/ubuntu/ppa/+packages).
+The workflow appends `+ubuntu<YY.MM>+ci<RUN_NUMBER>.<RUN_ATTEMPT>` to the changelog version. The release number sorts before the CI counter so that moving to a newer Ubuntu release picks up its native build. Each series has its own source and binary artifacts.
+
+Once every selected series passes, the publishing jobs on `master` sign the tested source uploads and submit one per series to `ppa:ultrahorizon/ppa`. Pull requests only build and test. Launchpad builds the published binaries for the architectures enabled on the PPA. Its build and publication status are available on the [PPA package page](https://launchpad.net/~ultrahorizon/+archive/ubuntu/ppa/+packages).
 
 Configure the GitHub Actions environment `launchpad` for deployments from `master`. The signing key's public counterpart must be registered to a Launchpad account with upload rights to the PPA.
 

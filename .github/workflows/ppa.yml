@@ -5,6 +5,8 @@ on:
     branches: [master]
   push:
     branches: [master]
+  schedule:
+    - cron: '27 6 * * 1'
 
 permissions:
   contents: read
@@ -15,51 +17,98 @@ concurrency:
   queue: max
 
 jobs:
-  build:
+  targets:
     runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.select.outputs.matrix }}
+      has_targets: ${{ steps.select.outputs.has_targets }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Install Noble build dependencies
+      - name: Select Ubuntu releases in standard support
+        id: select
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential fakeroot
-          sudo apt-get build-dep -y .
-      - name: Prepare unsigned source upload
+          sudo apt-get install -y distro-info-data
+          args=()
+          if [[ $GITHUB_EVENT_NAME == schedule ]]; then
+            args=(--missing "$(dpkg-parsechangelog -SVersion)")
+          fi
+          matrix=$(.github/scripts/ubuntu-series "${args[@]}")
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+          echo "has_targets=$(jq -r '.include | length > 0' <<< "$matrix")" >> "$GITHUB_OUTPUT"
+          echo "$matrix"
+
+  build:
+    needs: targets
+    if: needs.targets.outputs.has_targets == 'true'
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.targets.outputs.matrix) }}
+    runs-on: ubuntu-24.04
+    container: ubuntu:${{ matrix.series }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      SERIES: ${{ matrix.series }}
+      UBUNTU_VERSION: ${{ matrix.version }}
+    steps:
+      - name: Install build tools in the target release
         run: |
+          apt-get -o Acquire::Retries=3 update
+          apt-get -o Acquire::Retries=3 install -y --no-install-recommends build-essential fakeroot git curl ca-certificates
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Prepare source upload for this release
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          source /etc/os-release
+          [[ $VERSION_CODENAME == "$SERIES" && $VERSION_ID == "$UBUNTU_VERSION" ]]
+          apt-get -o Acquire::Retries=3 build-dep -y .
           version=$(dpkg-parsechangelog -SVersion)
           upstream=${version#*:}
           archive="openvpn-${upstream%-*}.tar.gz"
           curl --proto '=https' --fail --location --retry 3 \
             --output "$RUNNER_TEMP/$archive" "https://swupdate.openvpn.org/community/releases/$archive"
           debian/build-source "$RUNNER_TEMP/$archive" "$RUNNER_TEMP/upload" \
-            "$version+ci$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT"
-      - name: Build and test the upload on Noble
+            "$version+ubuntu$UBUNTU_VERSION+ci$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" "$SERIES"
+      - name: Build, test and install the package
         run: |
           cd "$RUNNER_TEMP"
           dpkg-source -x upload/*.dsc package
           (cd package && dpkg-buildpackage -b -us -uc -j2)
           dpkg-source -x upload/*.dsc unit-tests
           (cd unit-tests && DEB_BUILD_OPTIONS=parallel=2 debian/tests/unit-tests)
+          apt-get install -y --no-install-recommends ./openvpn_*.deb
+          [[ $(dpkg-query -W -f='${Version}' openvpn) == "$(dpkg-deb -f ./openvpn_*.deb Version)" ]]
+          /usr/sbin/openvpn --version
+          mkdir "$GITHUB_WORKSPACE/artifacts"
+          mv upload openvpn_*.deb "$GITHUB_WORKSPACE/artifacts/"
       - name: Save tested source upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ppa-source
-          path: ${{ runner.temp }}/upload/
+          name: ppa-source-${{ matrix.series }}
+          path: artifacts/upload/
           if-no-files-found: error
           overwrite: true
-      - name: Save Noble binary
+      - name: Save tested binary
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: noble-deb
-          path: ${{ runner.temp }}/openvpn_*.deb
+          name: ${{ matrix.series }}-deb
+          path: artifacts/openvpn_*.deb
           if-no-files-found: error
           overwrite: true
 
   publish:
-    needs: build
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    needs: [targets, build]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master' && needs.targets.outputs.has_targets == 'true'
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.targets.outputs.matrix) }}
     runs-on: ubuntu-24.04
     environment: launchpad
     steps:
@@ -68,7 +117,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: ppa-source
+          name: ppa-source-${{ matrix.series }}
           path: ${{ runner.temp }}/upload
       - name: Install Launchpad upload tools
         run: |
