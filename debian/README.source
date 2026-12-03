@@ -1,18 +1,55 @@
-Hello,
+Maintaining the Ultra Horizon OpenVPN package
+=============================================
 
-now I use the branching model from Vincent Driessen[1].
+Keep the top-level README focused on installing, upgrading and using OpenVPN.
+Document changes to packaging and publication here.
 
-I use the gitflow-avh[2]. with the Documentation[3].
-The Debian package can be found here[4].
+Building a source upload
+------------------------
 
-Please upload unattended uploads use a branch feature/<your title>.
+Use a clean checkout on the target Ubuntu release. Supply the upstream release
+archive and an output directory outside the checkout.
 
+    sudo apt-get build-dep .
+    . /etc/os-release
+    base=$(dpkg-parsechangelog -SVersion)
+    debian/build-source ../openvpn-2.6.23.tar.gz ../openvpn-upload \
+      "${base}+ubuntu${VERSION_ID}~local1" "$VERSION_CODENAME"
 
-Many thanks.
+Omit the version and codename arguments to use the values in debian/changelog.
+The helper exports the current commit, verifies the upstream archive against
+debian/upstream/release.sha256, and produces an unsigned source upload. The
+Debian source archive includes the generated quilt patch. To build the binary,
+unpack the .dsc with dpkg-source -x and run dpkg-buildpackage -b -us -uc in
+the extracted directory. For upstream build instructions, see INSTALL.
 
- -- Jörg Frings-Fürst <debian@jff.email>  Sun, 29 Jul 2018 13:59:15 +0200
+When updating OpenVPN, verify the upstream release signature, update the
+checked-in checksum and bump debian/changelog. Track security advisories
+between releases.
 
-[1] http://nvie.com/posts/a-successful-git-branching-model/
-[2] https://github.com/petervanderdoes/gitflow-avh
-[3] https://github.com/petervanderdoes/gitflow-avh/wiki
-[4] https://tracker.debian.org/pkg/git-flow
+    https://openvpn.net/community-docs/sig/
+    https://openvpn.net/security-advisories/
+
+Testing and publishing
+----------------------
+
+.github/workflows/ppa.yml selects released Ubuntu series in standard support
+using distro-info-data. Pull requests to master and pushes to master build a
+source upload for each series. The matching Ubuntu container builds the binary
+from that source, runs the tests and installs the resulting package. Each
+series has its own source and binary workflow artifacts.
+
+The workflow appends +ubuntu<YY.MM>+ci<RUN_NUMBER>.<RUN_ATTEMPT> to the
+changelog version. The Ubuntu release number sorts before the CI run number
+so upgrades between Ubuntu releases pick up the native build.
+
+After all selected builds pass on master, the workflow submits the tested
+sources to ppa:ultrahorizon/ppa. Launchpad builds the binaries for the
+architectures enabled on the PPA. A weekly check picks up newly supported
+series. GitHub disables scheduled runs after 60 days of inactivity in a public
+repository. Re-enable the workflow in the Actions tab if needed.
+
+The workflow and debian/upload-ppa define the publishing inputs. To rehearse
+with a test key, run debian/upload-ppa --simulate on the _source.changes
+file. If Launchpad already accepted a version, rerun the entire workflow
+to generate a fresh one.
