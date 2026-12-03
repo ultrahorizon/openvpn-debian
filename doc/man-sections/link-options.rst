@@ -512,3 +512,9 @@ the local and the remote host.
   In general the default size of 1250 should work almost universally apart
   from specific corner cases, especially since IPv6 requires a MTU of 1280
   or larger.
+
+--uh-xor hex
+  Apply a repeating mask to OpenVPN packets. Specify the same mask on both
+  peers as a nonempty sequence of hexadecimal byte pairs. This option can
+  also be set in a connection profile. Using a mask disables data channel
+  offload for the configuration.
