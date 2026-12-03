@@ -186,8 +186,8 @@ static const char usage_message[] =
 #endif
     "--lladdr hw     : Set the link layer address of the tap device.\n"
     "--topology t    : Set --dev tun topology: 'net30', 'p2p', or 'subnet'.\n"
-    "--uh-xor k      : XOR OpenVPN Application Data with key k to obfuscate\n"
-    "                  VPN connection from DPI engines.\n"
+    "--uh-xor hex    : XOR OpenVPN packets with a nonempty mask specified as\n"
+    "                  pairs of hexadecimal digits.\n"
 #ifdef ENABLE_IPROUTE
     "--iproute cmd   : Use this command instead of default " IPROUTE_PATH ".\n"
 #endif
@@ -6823,30 +6823,23 @@ add_option(struct options *options,
     else if (streq(p[0], "uh-xor"))
     {
         VERIFY_PERMISSION(OPT_P_GENERAL|OPT_P_CONNECTION);
-        if (p[1])
+        const size_t hex_len = p[1] ? strlen(p[1]) : 0;
+        if (hex_len == 0 || p[2] || hex_len % 2 != 0 || hex_len / 2 > INT_MAX
+            || !string_class(p[1], CC_XDIGIT, 0))
         {
-            size_t raw_mask_len = strlen(p[1]);
-            if (raw_mask_len % 2 != 0)
-            {
-                msg(msglevel, "uh-xor: XOR hex mask specified is not of even length");
-                goto err;
-            }
-            int mask_len = raw_mask_len / 2;
-            uint8_t *mask = (uint8_t*) malloc(mask_len + 1);
-            for (size_t i=0, j=0; j<mask_len; i+=2, j++)
-            {
-                mask[j] = (p[1][i] % 32 + 9) % 25 * 16 + (p[1][i+1] % 32 + 9) % 25;
-            }
-            mask[mask_len] = 0;
-
-            options->ce.xor_mask = mask;
-            options->ce.xor_mask_length = mask_len;
-        }
-        else
-        {
-            msg(msglevel, "uh-xor: No XOR mask specified for obfuscation");
+            msg(msglevel, "--uh-xor requires exactly one nonempty mask of hexadecimal byte pairs");
             goto err;
         }
+
+        const int mask_len = (int)(hex_len / 2);
+        uint8_t *mask = gc_malloc(mask_len, false, &options->gc);
+        for (size_t i = 0; i < hex_len; i += 2)
+        {
+            const char byte[] = { p[1][i], p[1][i + 1], '\0' };
+            mask[i / 2] = (uint8_t)strtoul(byte, NULL, 16);
+        }
+        options->ce.xor_mask = mask;
+        options->ce.xor_mask_length = mask_len;
     }
     else if (streq(p[0], "http-proxy") && p[1] && !p[5])
     {

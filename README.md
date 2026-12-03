@@ -21,14 +21,9 @@ sudo apt-get install openvpn-uh
 - Running OpenVPN processes keep the old binary until they restart. On Ubuntu, `needrestart` usually restarts services that use it straight away.
 - `openvpn` is left in the `rc` (config files) state. Don't purge it: its purge script disables `openvpn.service` and the `/etc/init.d/openvpn` links, which now belong to `openvpn-uh`.
 
-### Enabling DPI Evasion
+### Configure UH-XOR
 
-- Include the directive `uh-xor k` within your OpenVPN config file, where `k` is an even length hex string that will be used as an obfuscation key. 
-- This directive must be present on the client and server. 
-- Data channel offload (DCO) is turned off automatically when `uh-xor` is set, because the kernel would otherwise send data packets without the XOR. 
-- The directive will obfuscate the OpenVPN connection allowing for VPN connectivity in censored networks. 
-- There is no upper or lower bound set for the length of the XOR key. However, it is advised that one chooses an appropriate length that will provide sufficient entropy for XOR'ing a buffer e.g. 256 bits (64 hex characters) is adequate for obfuscation purposes.
-- When the key is shorter than the buffer in length, the XOR operation will applied along the entire buffer modulo the key length to ensure complete coverage.
+Set `uh-xor HEX` with the same mask on both peers. Supply exactly one nonempty argument made of hexadecimal byte pairs. For example, a 32-byte mask uses 64 hex characters. Zero bytes and either letter case are supported. The mask repeats across the packet. When any connection profile uses a mask, OpenVPN automatically disables data channel offload (DCO) so the socket code handles the packets.
 
 ### Build & Install Locally
 

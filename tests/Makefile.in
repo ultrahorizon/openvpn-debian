@@ -487,6 +487,7 @@ dist_noinst_SCRIPTS = \
 	t_cltsrv-down.sh \
 	t_lpback.sh \
 	t_net.sh \
+	t_uh_xor_options.sh \
 	t_uh_xor_retry.py \
 	update_t_client_ips.sh
 
@@ -1165,6 +1166,7 @@ uninstall-am:
 
 # Quilt source packages do not preserve executable bits on added files.
 @WIN32_FALSE@check-local:
+@WIN32_FALSE@	$(TESTS_ENVIRONMENT) $(SHELL) "$(srcdir)/t_uh_xor_options.sh"
 @WIN32_FALSE@	$(TESTS_ENVIRONMENT) python3 "$(srcdir)/t_uh_xor_retry.py"
 
 # Tell versions [3.59,3.63) of GNU make to not export all variables.
